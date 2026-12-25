@@ -1,33 +1,30 @@
-# PinWraith iOS wrapper
+# PinWraith iOS Wrapper
 
-A native WKWebView container for the live PinWraith PWA:
+Native iOS container for the live PinWraith web app:
 
-https://majalen3.github.io/arsenal-pro-bowling/
+- **Live Web App:** https://majalen3.github.io/arsenal-pro-bowling/
+- **Bundle ID:** `io.github.majalen3.pinwraith`
+- **Tagline:** *Predicted approaches. Known breakpoints.*
+- **Signature:** *No Frames Unfinished.*
 
-Bundle ID: `io.github.majalen3.pinwraith`
+One web codebase serves Web/PWA and iOS. This repository stays public so GitHub-hosted `macos-15` runners remain free ($0 spend, no local Mac required).
 
-This repository lives **outside** the PWA repo. It does not copy, bundle, or rebuild the PWA, and it does not change the PWA's Content-Security-Policy or no-build-step rule. The wrapper is public so GitHub-hosted macOS runners stay free (private-repo macOS minutes would be billed after included amounts, and no spend was approved).
+## Native Capabilities Included
 
-Capacitor was considered and not used: its JavaScript bridge would inject a third-party script into the page and conflict with `script-src 'self'`. This project follows the PWABuilder-style native container approach instead. See [docs/GUIDELINE_4_2.md](docs/GUIDELINE_4_2.md).
+- **Two-Way Apple HealthKit Plugin (`PinWraithHealthPlugin.swift`):**
+  - Exposed to the live web app as `window.Capacitor.Plugins.PinWraithHealth` (`isAvailable`, `requestPermissions`, `readSessionWindow`, `writeBowlingWorkout`).
+  - Strictly opt-in via `Me › Apple Health` (never prompts on first run).
+  - **READ (automatic after one-time opt-in):** Per-type optional permissions for active calories, heart rate, steps, and workouts; denied/empty reads return `null` cleanly (renders `"No Apple Health data"` with zero errors and zero re-prompt loops); heart-rate line omitted when no Apple Watch is present.
+  - **WRITE (automatic on End night):** Saves finished bowling nights as `HKWorkoutActivityType.bowling` workouts with duration and calories (Watch calories or labelled estimate), automatically skipping if an overlapping Watch Bowling workout already exists.
+  - **Entitlement & Usage Strings:** `PinWraith/App.entitlements` (`com.apple.developer.healthkit`) + `NSHealthShareUsageDescription` and `NSHealthUpdateUsageDescription` in `PinWraith/Info.plist`.
+- **Wraith-Mode Launch Screen & Opaque App Icon:** `PinWraith/LaunchScreen.storyboard` (`#0B0F0D` + *Predicted approaches. Known breakpoints.*) and opaque 1024×1024 RGB `AppIcon-1024.png`.
+- **Haptics & CSV/PDF Import Queue:** `Haptics.swift`, `ImportStore.swift`, and `WKAppBoundDomains` for persistent offline service worker storage.
 
-## What already works in CI
+## CI & TestFlight Pipeline (`.github/workflows/ios-testflight.yml`)
 
-The `Unsigned iOS simulator build` workflow runs on `macos-15` and:
+1. **Unsigned compile check (runs on every push & PR):** Builds `PinWraith.xcodeproj` on `macos-15` with `CODE_SIGNING_ALLOWED=NO` to verify Swift, HealthKit, and LaunchScreen compile cleanly without a Mac.
+2. **Signed Archive & TestFlight upload (manual `workflow_dispatch` or GitHub Release):** Archives a signed `Release` IPA and uploads to TestFlight using the 7 GitHub Actions secrets documented in [docs/APP_STORE_CONNECT_KIT.md](docs/APP_STORE_CONNECT_KIT.md).
 
-1. Builds `PinWraith.xcodeproj` for the iOS Simulator.
-2. Sets `CODE_SIGNING_ALLOWED=NO`, so no Apple certificate or account is required.
-3. Uploads the unsigned `PinWraith.app` as an artifact.
+## App Store Connect Submission Kit
 
-That proves the wrapper compiles without a local Mac. It is not a store IPA and cannot be installed on a physical iPhone.
-
-## Native value already in the project
-
-- Haptics on a received import, and a message-handler API for later in-app confirms.
-- Files and share-sheet / Open In registration for CSV and PDF, queued on device.
-- App-bound domains so the PWA service worker can persist for offline use after the first load.
-
-A first-party bridge example lives at `bridge/native-bridge.js`. It is not in the live PWA yet.
-
-## What the owner must do later
-
-See [docs/GUIDELINE_4_2.md](docs/GUIDELINE_4_2.md) for the Apple Developer Program fee (99 USD/year), certificates, secrets, TestFlight, and review notes. None of those steps have been started.
+See [docs/APP_STORE_CONNECT_KIT.md](docs/APP_STORE_CONNECT_KIT.md) for locked-brand listing copy, App Privacy & HealthKit declarations, age-rating answers, App Review notes, fresh live iPhone screenshots, and the exact GitHub Actions secrets checklist.

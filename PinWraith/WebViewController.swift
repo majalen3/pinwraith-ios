@@ -1,12 +1,29 @@
 import UIKit
 import WebKit
 
-/// Loads the live PinWraith PWA in a WKWebView. No third-party scripts are injected,
-/// so the PWA Content-Security-Policy `script-src 'self'` stays intact.
-final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
+/// Loads the live PinWraith PWA in a WKWebView and bridges native haptics, file imports,
+/// and the opt-in Apple HealthKit plugin (`window.Capacitor.Plugins.PinWraithHealth`).
+final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKUIDelegate {
     static let pwaURL = URL(string: "https://majalen3.github.io/arsenal-pro-bowling/")!
     static let pwaHost = "majalen3.github.io"
     static let pwaPathPrefix = "/arsenal-pro-bowling"
+
+    private static let healthShimJS = """
+    (function(){
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PinWraithHealth) return;
+      var call = function(method, args) {
+        return window.webkit.messageHandlers.pinwraithHealth.postMessage({ method: method, args: args || {} });
+      };
+      window.Capacitor = window.Capacitor || { isNativePlatform: function(){ return true; }, getPlatform: function(){ return 'ios'; }, Plugins: {} };
+      window.Capacitor.Plugins = window.Capacitor.Plugins || {};
+      window.Capacitor.Plugins.PinWraithHealth = {
+        isAvailable: function() { return call('isAvailable', {}); },
+        requestPermissions: function(opts) { return call('requestPermissions', opts || {}); },
+        readSessionWindow: function(opts) { return call('readSessionWindow', opts || {}); },
+        writeBowlingWorkout: function(opts) { return call('writeBowlingWorkout', opts || {}); }
+      };
+    })();
+    """
 
     private var webView: WKWebView!
     private let status = UILabel()
@@ -23,6 +40,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
 
         let controller = config.userContentController
         controller.add(self, name: "pinwraith")
+        controller.addScriptMessageHandler(self, contentWorld: .page, name: "pinwraithHealth")
+        let shim = WKUserScript(source: Self.healthShimJS, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        controller.addUserScript(shim)
         config.userContentController = controller
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -41,7 +61,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         view.addSubview(webView)
 
         status.text = "Opening PinWraith…"
-        status.textColor = UIColor(red: 0x7E / 255, green: 0xE0 / 255, blue: 0xC8 / 255, alpha: 1)
+        status.textColor = UIColor(red: 0x3F / 255, green: 0xE0 / 255, blue: 0xB0 / 255, alpha: 1)
         status.font = UIFont.preferredFont(forTextStyle: .footnote)
         status.textAlignment = .center
         status.translatesAutoresizingMaskIntoConstraints = false
@@ -63,12 +83,28 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
     deinit {
         NotificationCenter.default.removeObserver(self)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "pinwraith")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "pinwraithHealth", contentWorld: .page)
     }
 
     @objc private func importArrived() {
         Haptics.play(.success)
-        // The PWA is notified only when its same-origin bridge posts pollImport.
-        // Native code does not inject a script, so CSP remains script-src 'self'.
+    }
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage,
+        replyHandler: @escaping (Any?, String?) -> Void
+    ) {
+        guard message.name == "pinwraithHealth" else {
+            replyHandler(nil, "unknown_handler")
+            return
+        }
+        let body = message.body as? [String: Any] ?? [:]
+        let method = (body["method"] as? String) ?? ""
+        let args = (body["args"] as? [String: Any]) ?? [:]
+        PinWraithHealthPlugin.shared.handle(method: method, args: args) { result in
+            replyHandler(result, nil)
+        }
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -99,7 +135,6 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKScriptM
         }
     }
 
-    /// Replies through a page-provided callback name only. No injected script.
     private func reply(to message: WKScriptMessage, payload: [String: Any]) {
         guard
             let callback = (message.body as? [String: Any])?["callback"] as? String,

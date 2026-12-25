@@ -24,11 +24,12 @@
     <true/>
     <key>LSSupportsOpeningDocumentsInPlace</key>
     <true/>
-    <key>UILaunchScreen</key>
-    <dict>
-        <key>UIColorName</key>
-        <string>LaunchBackground</string>
-    </dict>
+    <key>UILaunchStoryboardName</key>
+    <string>LaunchScreen</string>
+    <key>NSHealthShareUsageDescription</key>
+    <string>PinWraith reads your active calories, heart rate, and steps during your bowling sessions to display them alongside your games on your Night Recap and Bowler Card. Health data stays on your device.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>PinWraith saves completed bowling nights as Bowling workouts with duration and calories in Apple Health so your league and practice sessions count toward your activity.</string>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>

@@ -1,0 +1,23 @@
+{
+  "appId": "io.github.majalen3.pinwraith",
+  "appName": "PinWraith",
+  "webDir": "www",
+  "server": {
+    "url": "https://majalen3.github.io/arsenal-pro-bowling/",
+    "cleartext": false,
+    "allowNavigation": [
+      "majalen3.github.io",
+      "arsenal-pro-api.onrender.com"
+    ]
+  },
+  "ios": {
+    "backgroundColor": "#0B0F0D",
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "PinWraithHealth": {
+      "enabled": true
+    }
+  }
+}
